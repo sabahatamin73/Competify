@@ -2,14 +2,18 @@
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
+import os
+from dotenv import load_dotenv
 
-# SQLite database URL
-DATABASE_URL = "sqlite:///./competify.db"
+load_dotenv()
+
+# PostgreSQL database URL from environment
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+psycopg2://postgres:3453@localhost:5432/competify_ai")
 
 # Create engine
 engine = create_engine(
     DATABASE_URL,
-    connect_args={"check_same_thread": False}
+    pool_pre_ping=True
 )
 
 # Create SessionLocal class

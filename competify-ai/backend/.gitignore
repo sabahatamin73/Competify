@@ -1,0 +1,45 @@
+# Environment variables and secrets
+.env
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual Environment
+venv/
+env/
+ENV/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Export files
+competify_export_*.json
+competify_export_*.csv
+competify_export_*.sql
+
+# Logs
+*.log
+scraper_output.log
+
+# Test files
+test_*.html
+debug_*.html
+*_test.html
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db

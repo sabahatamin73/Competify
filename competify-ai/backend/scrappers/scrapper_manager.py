@@ -34,8 +34,8 @@ class ScraperManager:
             'total_products': 0
         }
         
-        print(f"\n🚀 Starting multi-source scraping for: '{query}'")
-        print(f"📍 Sources: {', '.join(sources)}\n")
+        print(f"\nStarting multi-source scraping for: '{query}'")
+        print(f"Sources: {', '.join(sources)}\n")
         
         # Scrape sources in parallel
         with ThreadPoolExecutor(max_workers=len(sources)) as executor:
@@ -61,9 +61,9 @@ class ScraperManager:
                         'count': len(products)
                     }
                     results['total_products'] += len(products)
-                    print(f"✅ {source.capitalize()}: {len(products)} products scraped")
+                    print(f"[SUCCESS] {source.capitalize()}: {len(products)} products scraped")
                 except Exception as e:
-                    print(f"❌ {source.capitalize()} failed: {e}")
+                    print(f"[FAILED] {source.capitalize()} failed: {e}")
                     results['sources'][source] = {
                         'products': [],
                         'count': 0,
@@ -73,8 +73,8 @@ class ScraperManager:
         # Cleanup
         for scraper in self.scrapers.values():
             scraper.cleanup()
-        
-        print(f"\n🎉 Scraping complete! Total: {results['total_products']} products\n")
+
+        print(f"\nScraping complete! Total: {results['total_products']} products\n")
         
         return results
     
