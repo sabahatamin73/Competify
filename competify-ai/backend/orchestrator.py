@@ -73,6 +73,14 @@ Your job is to understand user queries and determine:
 3. What parameters to extract from the query
 4. Confidence level (0.0 to 1.0)
 
+Analysis Type Selection Guide:
+- value_analysis: For "best value", "top products", "best deal", "which products to buy", "recommended products"
+- price_vs_metric: For "scatter plot", "correlation", "price vs rating", "relationship", "compare", "plot"
+- price_distribution: For "distribution", "histogram", "price ranges", "breakdown"
+- competitive_positioning: For "heatmap", "positioning", "clusters", "market map"
+- price_recommendation: For "optimal price", "what should I charge", "pricing recommendation"
+- price_statistics: For "statistics", "average", "median", "stats", "summary"
+
 Return ONLY valid JSON, no other text."""
 
         user_prompt = f"""Parse this user query:
@@ -93,7 +101,8 @@ Extract and return JSON in this exact format:
 Rules:
 - tool must be one of: {list(capabilities.keys())}
 - analysis_type must match a capability name from the chosen tool
-- parameters should be extracted from the query (prices, ratings, counts, etc.)
+- parameters should be extracted from the query (prices, ratings, counts, top_n, etc.)
+- DO NOT add 'category' parameter unless explicitly mentioned in the query
 - confidence should reflect how well you understood the query
 - If you cannot understand, set tool to null and confidence to 0.0
 """
@@ -139,7 +148,7 @@ Rules:
 
         # Determine tool and analysis type
         # Check for value analysis first (before requiring "price" keyword)
-        if any(word in query_lower for word in ['value', 'best deal', 'bang for buck', 'worth', 'affordable', 'budget']):
+        if any(word in query_lower for word in ['value', 'best deal', 'bang for buck', 'worth', 'affordable', 'budget', 'best value', 'top product', 'best product', 'good deal']):
             tool = "pricing"
             analysis_type = "value_analysis"
             parameters = {"top_n": int(numbers[0]) if numbers else 10}
@@ -152,7 +161,7 @@ Rules:
                 "visualization_suggestion": self._suggest_visualization(analysis_type)
             }
 
-        elif any(word in query_lower for word in ['price', 'cost', 'pricing', 'expensive', 'cheap', 'dollar', 'product', 'stat', 'correlat', 'heatmap', 'positioning']):
+        elif any(word in query_lower for word in ['price', 'cost', 'pricing', 'expensive', 'cheap', 'dollar', 'product', 'stat', 'correlat', 'heatmap', 'positioning', 'scatter', 'plot', 'chart', 'rating', 'review']):
             tool = "pricing"
 
             # Determine specific analysis
@@ -164,7 +173,7 @@ Rules:
                 analysis_type = "price_distribution"
                 parameters = {"num_buckets": 8}
 
-            elif any(word in query_lower for word in ['correlat', 'relationship', 'vs', 'versus']):
+            elif any(word in query_lower for word in ['scatter', 'scatter plot', 'scatterplot', 'plot', 'correlat', 'correlation', 'relationship', 'vs', 'versus', 'against', 'compare']):
                 if 'rating' in query_lower:
                     analysis_type = "price_vs_metric"
                     parameters = {"metric": "rating"}
@@ -172,10 +181,11 @@ Rules:
                     analysis_type = "price_vs_metric"
                     parameters = {"metric": "reviews"}
                 else:
+                    # Default to rating for scatter plots
                     analysis_type = "price_vs_metric"
                     parameters = {"metric": "rating"}
 
-            elif any(word in query_lower for word in ['cluster', 'heatmap', 'positioning', 'competitive']):
+            elif any(word in query_lower for word in ['cluster', 'heatmap', 'heat map', 'positioning', 'competitive']):
                 analysis_type = "competitive_positioning"
                 parameters = {}
 

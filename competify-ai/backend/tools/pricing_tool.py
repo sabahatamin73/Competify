@@ -349,6 +349,7 @@ class PricingTool:
                 heatmap_data.append({
                     'price_range': price_range['label'],
                     'metric_range': metric_range['label'],
+                    'rating_range': metric_range['label'],  # Frontend compatibility
                     'count': count,
                     'percentage': 0  # Will be calculated after
                 })
@@ -360,8 +361,10 @@ class PricingTool:
 
         return {
             'heatmap_data': heatmap_data,
+            'grid': heatmap_data,  # Frontend compatibility
             'price_ranges': [r['label'] for r in price_ranges],
             'metric_ranges': [r['label'] for r in metric_ranges],
+            'rating_ranges': [r['label'] for r in metric_ranges],  # Frontend compatibility
             'max_count': max_count,
             'visualization_type': 'heatmap',
             'x_axis': 'price_ranges',
@@ -531,6 +534,7 @@ class PricingTool:
                     'price': p['price_usd'],
                     'rating': p['rating'],
                     'reviews': p['reviews_count'],
+                    'reviews_count': p['reviews_count'],  # Frontend compatibility
                     'value_score': round(p['value_score'], 3),
                     'brand': p['brand']
                 }
@@ -580,6 +584,10 @@ def execute_pricing_analysis(
     tool = PricingTool()
 
     try:
+        # Clean up parameters - remove invalid category if it's a generic one
+        if 'category' in parameters and parameters['category'] in ['electronics', 'products', 'items', 'general']:
+            del parameters['category']
+
         if analysis_type == "price_distribution":
             return tool.analyze_price_distribution(**parameters)
 

@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 from scrappers.scrapper_manager import ScraperManager
 from database.db import get_db, Base, engine
 from models.product import Product
-from pricing_intelligence import PricingIntelligence
 from orchestrator import orchestrate_query
+from pipeline2_orchestrator import Pipeline2Orchestrator
 import json
 from datetime import datetime
 
@@ -435,153 +435,6 @@ def export_analysis_results(data: AnalyzeRequest):
         raise HTTPException(status_code=500, detail=f"Export failed: {str(e)}")
 
 
-@app.get("/pricing/intelligence")
-def get_pricing_intelligence(
-    category: Optional[str] = Query(None, description="Filter by source (e.g., Amazon)"),
-):
-    """
-    Get comprehensive pricing intelligence analysis
-
-    Returns:
-    - Price statistics (min, max, avg, median, std deviation)
-    - Price distribution across buckets
-    - Price vs rating correlation analysis
-    - Smart pricing recommendation with confidence level
-    """
-    intelligence = PricingIntelligence()
-    try:
-        analysis = intelligence.get_full_analysis(category)
-        return analysis
-    finally:
-        intelligence.close()
-
-
-@app.get("/pricing/recommendation")
-def get_pricing_recommendation(
-    category: Optional[str] = Query(None, description="Filter by source"),
-):
-    """
-    Get just the pricing recommendation
-    Quick endpoint for getting optimal price point
-    """
-    intelligence = PricingIntelligence()
-    try:
-        products = intelligence.get_all_products_with_prices(category)
-        recommendation = intelligence.generate_recommendation(products)
-        stats = intelligence.calculate_price_stats(products)
-
-        return {
-            "recommendation": recommendation,
-            "market_stats": stats,
-            "total_products_analyzed": len(products)
-        }
-    finally:
-        intelligence.close()
-
-
-@app.get("/pricing/charts")
-def get_pricing_chart_data(
-    category: Optional[str] = Query(None, description="Filter by source"),
-):
-    """
-    Get data formatted for frontend charts
-    Returns data for histogram, scatter plot, and heatmap
-    """
-    intelligence = PricingIntelligence()
-    try:
-        products = intelligence.get_all_products_with_prices(category)
-
-        if not products:
-            return {
-                "histogram": [],
-                "scatter": [],
-                "heatmap": [],
-                "summary": {}
-            }
-
-        # Histogram data (price distribution with rating color coding)
-        buckets = intelligence.create_price_buckets(products, num_buckets=8)
-        histogram_data = []
-        for bucket in buckets:
-            avg_rating = bucket['avg_rating'] or 0
-            rating_category = 'high' if avg_rating >= 4.3 else 'medium' if avg_rating >= 3.5 else 'low'
-
-            histogram_data.append({
-                'price_range': bucket['range'],
-                'min_price': bucket['min'],
-                'max_price': bucket['max'],
-                'count': bucket['count'],
-                'percentage': bucket['percentage'],
-                'avg_rating': avg_rating,
-                'rating_category': rating_category
-            })
-
-        # Scatter plot data (price vs rating with review bubbles)
-        scatter_data = []
-        for p in products:
-            if p['rating']:
-                scatter_data.append({
-                    'name': p['name'][:50] + '...' if len(p['name']) > 50 else p['name'],
-                    'price': p['price_usd'],
-                    'rating': p['rating'],
-                    'reviews': p['reviews_count'],
-                    'brand': p['brand']
-                })
-
-        # Heatmap data (price ranges x rating ranges)
-        price_ranges = [
-            {'label': '<$20', 'min': 0, 'max': 20},
-            {'label': '$20-40', 'min': 20, 'max': 40},
-            {'label': '$40-60', 'min': 40, 'max': 60},
-            {'label': '$60-100', 'min': 60, 'max': 100},
-            {'label': '$100-150', 'min': 100, 'max': 150},
-            {'label': '>$150', 'min': 150, 'max': float('inf')}
-        ]
-
-        rating_ranges = [
-            {'label': '4.5-5.0', 'min': 4.5, 'max': 5.0},
-            {'label': '4.0-4.5', 'min': 4.0, 'max': 4.5},
-            {'label': '3.5-4.0', 'min': 3.5, 'max': 4.0},
-            {'label': '3.0-3.5', 'min': 3.0, 'max': 3.5},
-            {'label': '<3.0', 'min': 0, 'max': 3.0}
-        ]
-
-        heatmap_data = []
-        for price_range in price_ranges:
-            for rating_range in rating_ranges:
-                count = sum(
-                    1 for p in products
-                    if (price_range['min'] <= p['price_usd'] < price_range['max'] and
-                        p['rating'] and
-                        rating_range['min'] <= p['rating'] < rating_range['max'])
-                )
-
-                heatmap_data.append({
-                    'price_range': price_range['label'],
-                    'rating_range': rating_range['label'],
-                    'count': count
-                })
-
-        # Summary stats
-        stats = intelligence.calculate_price_stats(products)
-        recommendation = intelligence.generate_recommendation(products)
-
-        return {
-            'histogram': histogram_data,
-            'scatter': scatter_data,
-            'heatmap': heatmap_data,
-            'summary': {
-                'total_products': len(products),
-                'price_stats': stats,
-                'recommended_price': recommendation['recommended_price'],
-                'recommended_range': recommendation.get('recommended_range'),
-                'confidence': recommendation['confidence']
-            }
-        }
-    finally:
-        intelligence.close()
-
-
 class OrchestratorRequest(BaseModel):
     query: str
     use_llm: Optional[bool] = True
@@ -603,6 +456,49 @@ def orchestrate(request: OrchestratorRequest):
         result = orchestrate_query(request.query)
         return result
     except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class Pipeline2Request(BaseModel):
+    query: str
+
+
+@app.get("/pipeline2/test")
+def pipeline2_test():
+    """
+    Test endpoint to verify Supabase connection
+    """
+    from supabase_connection import SupabaseConnection
+    import os
+
+    sb = SupabaseConnection()
+    return {
+        "supabase_client_exists": sb.client is not None,
+        "url_configured": bool(os.getenv("SUPABASE_URL")),
+        "key_configured": bool(os.getenv("SUPABASE_KEY")),
+        "url_value": os.getenv("SUPABASE_URL")[:30] if os.getenv("SUPABASE_URL") else None
+    }
+
+
+@app.post("/pipeline2")
+def pipeline2(request: Pipeline2Request):
+    """
+    Pipeline 2 - Supabase-based Visual Analytics
+
+    Natural language to SQL to visualization pipeline
+
+    Example queries:
+    - "Show me product count by source"
+    - "What's the average price per category?"
+    - "Display rating distribution by brand"
+    """
+    try:
+        pipeline = Pipeline2Orchestrator()
+        result = pipeline.process_query(request.query)
+        return result
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 
