@@ -9,6 +9,8 @@ from typing import Dict, Any, List, Optional
 from openai import OpenAI
 from dotenv import load_dotenv
 from tools.pricing_tool import PricingTool, execute_pricing_analysis
+from tools.feature_extraction import FeatureExtractionTool
+
 
 load_dotenv()
 
@@ -20,7 +22,9 @@ class Orchestrator:
 
     def __init__(self, use_llm: bool = True):
         self.tool_registry = {
-            "pricing": PricingTool
+            "pricing": PricingTool,
+            "feature_extraction": FeatureExtractionTool    
+
         }
         self.use_llm = use_llm
 
@@ -80,6 +84,13 @@ Analysis Type Selection Guide:
 - competitive_positioning: For "heatmap", "positioning", "clusters", "market map"
 - price_recommendation: For "optimal price", "what should I charge", "pricing recommendation"
 - price_statistics: For "statistics", "average", "median", "stats", "summary"
+
+
+Feature Extraction Analysis Type Guide:
+- win_features: "successful products", "common features in best products", "why top products win"
+- loss_features: "negative reviews", "why products fail", "features customers hate"
+- compare_features: "compare good vs bad", "differentiating features", "contrast features"
+
 
 Return ONLY valid JSON, no other text."""
 
@@ -289,6 +300,27 @@ Rules:
                 "visualization_hint": parsed["visualization_suggestion"]
             }
 
+        elif parsed["tool"] == "feature_extraction":
+            tool = FeatureExtractionTool()
+            from database import get_db  # your DB dependency
+            db = get_db()                # open session
+
+            result = tool.run(
+                parsed["analysis_type"],
+                parsed["parameters"],
+                db
+            )
+
+            db.close()
+
+            return {
+                "success": True,
+                "tool_used": "feature_extraction",
+                "analysis_performed": parsed["analysis_type"],
+                "data": result,
+                "confidence": parsed["confidence"]
+            }
+
         else:
             return {
                 "success": False,
@@ -352,3 +384,4 @@ if __name__ == "__main__":
             print(f"  Error: {result['error']}")
 
         print()
+

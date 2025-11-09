@@ -9,6 +9,8 @@ from database.db import get_db, Base, engine
 from models.product import Product
 from orchestrator import orchestrate_query
 from pipeline2_orchestrator import Pipeline2Orchestrator
+from tools.feature_extraction import feature_extraction_tool
+
 import json
 from datetime import datetime
 
